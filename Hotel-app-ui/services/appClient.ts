@@ -1,6 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const BASE_URL = "http://172.18.67.140:5000/api"; // ← replace with your IP
+import { Platform } from "react-native";
+
+const BASE_URL = Platform.OS === "web"
+  ? "http://localhost:5000/api"
+  : "http://192.168.1.103:5000/api";   // phone (Expo Go) — replace with your actual LAN IP
 
 // ─── Token helpers ────────────────────────────────────────────────────────────
 export const storeTokens = async (
@@ -106,4 +110,10 @@ export const authAPI = {
     }),
 
   getMe: () => request("/auth/me"),
+
+  updateProfile: (name: string, phone: string) =>
+  request('/auth/profile', {
+    method: 'PUT',
+    body: JSON.stringify({ name, phone }),
+  }),
 };
