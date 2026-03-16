@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hotel Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #F1F5F9; min-height: 100vh; padding: 32px 16px; }
+    .container { max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 24px; font-weight: 700; color: #111; margin-bottom: 4px; }
+    .subtitle { font-size: 14px; color: #6B7280; margin-bottom: 24px; }
+    .card { background: #fff; border-radius: 16px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .card h2 { font-size: 16px; font-weight: 700; color: #111; margin-bottom: 16px; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #E5E7EB;
+      border-radius: 8px; font-size: 14px; color: #111; background: #FAFAFA;
+      outline: none; transition: border 0.2s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #2563EB; background: #fff; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .checkbox-row input { width: auto; }
+    .checkbox-row label { margin: 0; font-size: 14px; color: #374151; font-weight: 500; }
+    .btn {
+      width: 100%; padding: 14px; background: #2563EB; color: #fff;
+      border: none; border-radius: 10px; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: background 0.2s;
+    }
+    .btn:hover { background: #1D4ED8; }
+    .btn:disabled { background: #93C5FD; cursor: not-allowed; }
+    .btn-danger { background: #EF4444; }
+    .btn-danger:hover { background: #DC2626; }
+    .token-field { font-family: monospace; font-size: 12px; }
+    .alert { padding: 12px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; margin-bottom: 16px; display: none; }
+    .alert.success { background: #D1FAE5; color: #065F46; display: block; }
+    .alert.error   { background: #FEE2E2; color: #991B1B; display: block; }
+    .hotel-list { margin-top: 8px; }
+    .hotel-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px; border: 1px solid #F1F5F9; border-radius: 10px;
+      margin-bottom: 8px; background: #FAFAFA;
+    }
+    .hotel-item img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: #E5E7EB; }
+    .hotel-item-info { flex: 1; margin-left: 12px; }
+    .hotel-item-name { font-size: 14px; font-weight: 700; color: #111; }
+    .hotel-item-meta { font-size: 12px; color: #9CA3AF; margin-top: 2px; }
+    .hotel-item-del { background: #FEE2E2; color: #EF4444; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .empty { text-align: center; color: #9CA3AF; padding: 24px; font-size: 14px; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; margin-left: 6px; }
+    .tag.popular { background: #DBEAFE; color: #1D4ED8; }
+    .tag.best    { background: #D1FAE5; color: #065F46; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🏨 Hotel Admin</h1>
+  <p class="subtitle">Add and manage hotels without Postman</p>
+
+  <!-- Token -->
+  <div class="card">
+    <h2>🔑 Access Token</h2>
+    <div class="field">
+      <label>Paste your accessToken from browser LocalStorage</label>
+      <input class="token-field" type="text" id="token" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+    </div>
+    <div style="font-size:12px;color:#6B7280;">
+      Get it: F12 → Application → Local Storage → localhost:8081 → accessToken
+    </div>
+  </div>
+
+  <!-- Add Hotel -->
+  <div class="card">
+    <h2>➕ Add New Hotel</h2>
+    <div id="alert" class="alert"></div>
+
+    <div class="field">
+      <label>Hotel Name *</label>
+      <input type="text" id="name" placeholder="e.g. Serenity Sands" />
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Location *</label>
+        <input type="text" id="location" placeholder="e.g. Honolulu, HI" />
+      </div>
+      <div class="field">
+        <label>City *</label>
+        <input type="text" id="city" placeholder="e.g. Honolulu" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Price per night ($) *</label>
+        <input type="number" id="price" placeholder="270" />
+      </div>
+      <div class="field">
+        <label>Original Price ($) — for strikethrough</label>
+        <input type="number" id="originalPrice" placeholder="350 (optional)" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Rating (0-5)</label>
+        <input type="number" id="rating" placeholder="4.0" step="0.1" min="0" max="5" />
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select id="category">
+          <option value="Hotels">Hotels</option>
+          <option value="Villas">Villas</option>
+          <option value="Apartments">Apartments</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Beds</label>
+        <input type="number" id="beds" placeholder="2" min="1" />
+      </div>
+      <div class="field">
+        <label>Baths</label>
+        <input type="number" id="baths" placeholder="2" min="1" />
+      </div>
+    </div>
+    <div class="field">
+      <label>Image URL</label>
+      <input type="text" id="image" placeholder="https://images.unsplash.com/..." />
+    </div>
+    <div class="field">
+      <label>Description</label>
+      <textarea id="description" rows="2" placeholder="Brief description of the hotel..."></textarea>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="isPopular" />
+      <label for="isPopular">Mark as Popular</label>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="isBestToday" />
+      <label for="isBestToday">Mark as Best Today</label>
+    </div>
+
+    <button class="btn" id="addBtn" onclick="addHotel()">Add Hotel</button>
+  </div>
+
+  <!-- Hotel List -->
+  <div class="card">
+    <h2>📋 Existing Hotels <button onclick="loadHotels()" style="background:none;border:none;color:#2563EB;font-size:13px;cursor:pointer;font-weight:600;">↻ Refresh</button></h2>
+    <div id="hotelList" class="hotel-list">
+      <div class="empty">Click Refresh to load hotels</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:5000/api';
+
+  function getToken() {
+    return document.getElementById('token').value.trim();
+  }
+
+  function showAlert(msg, type) {
+    const el = document.getElementById('alert');
+    el.textContent = msg;
+    el.className = `alert ${type}`;
+    setTimeout(() => el.className = 'alert', 4000);
+  }
+
+  async function addHotel() {
+    const token = getToken();
+    if (!token) return showAlert('Please paste your access token first', 'error');
+
+    const name     = document.getElementById('name').value.trim();
+    const location = document.getElementById('location').value.trim();
+    const city     = document.getElementById('city').value.trim();
+    const price    = parseFloat(document.getElementById('price').value);
+
+    if (!name || !location || !city || !price)
+      return showAlert('Name, location, city and price are required', 'error');
+
+    const body = {
+      name, location, city, price,
+      rating:        parseFloat(document.getElementById('rating').value) || 0,
+      image:         document.getElementById('image').value.trim(),
+      category:      document.getElementById('category').value,
+      description:   document.getElementById('description').value.trim(),
+      beds:          parseInt(document.getElementById('beds').value) || 1,
+      baths:         parseInt(document.getElementById('baths').value) || 1,
+      isPopular:     document.getElementById('isPopular').checked,
+      isBestToday:   document.getElementById('isBestToday').checked,
+      originalPrice: parseFloat(document.getElementById('originalPrice').value) || null,
+    };
+
+    const btn = document.getElementById('addBtn');
+    btn.disabled = true;
+    btn.textContent = 'Adding...';
+
+    try {
+      const res = await fetch(`${API}/hotels`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message);
+
+      showAlert(`✅ "${name}" added successfully!`, 'success');
+
+      // Clear form
+      ['name','location','city','price','originalPrice','rating','image','description','beds','baths'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('isPopular').checked = false;
+      document.getElementById('isBestToday').checked = false;
+
+      loadHotels();
+    } catch (err) {
+      showAlert(`Error: ${err.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Add Hotel';
+    }
+  }
+
+  async function loadHotels() {
+    const list = document.getElementById('hotelList');
+    list.innerHTML = '<div class="empty">Loading...</div>';
+    try {
+      const res = await fetch(`${API}/hotels`);
+      const data = await res.json();
+      if (!data.hotels || data.hotels.length === 0) {
+        list.innerHTML = '<div class="empty">No hotels yet. Add one above!</div>';
+        return;
+      }
+      list.innerHTML = data.hotels.map(h => `
+        <div class="hotel-item">
+          <img src="${h.image || ''}" onerror="this.style.display='none'" />
+          <div class="hotel-item-info">
+            <div class="hotel-item-name">
+              ${h.name}
+              ${h.isPopular ? '<span class="tag popular">Popular</span>' : ''}
+              ${h.isBestToday ? '<span class="tag best">Best Today</span>' : ''}
+            </div>
+            <div class="hotel-item-meta">${h.location} · $${h.price}/night · ${h.category}</div>
+          </div>
+          <button class="hotel-item-del" onclick="deleteHotel('${h.id}', '${h.name}')">Delete</button>
+        </div>
+      `).join('');
+    } catch (err) {
+      list.innerHTML = '<div class="empty">Failed to load. Is backend running?</div>';
+    }
+  }
+
+  async function deleteHotel(id, name) {
+    const token = getToken();
+    if (!token) return alert('Paste your access token first');
+    if (!confirm(`Delete "${name}"?`)) return;
+    try {
+      const res = await fetch(`${API}/hotels/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message);
+      loadHotels();
+    } catch (err) {
+      alert(`Error: ${err.message}`);
+    }
+  }
+
+  // Auto load on start
+  loadHotels();
+</script>
+</body>
+</html>
