@@ -1,89 +1,25 @@
 // app/(tabs)/explore.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, Image, StatusBar, SafeAreaView, FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { Colors } from '@/constants/theme';
+import { hotelAPI } from '@/services/appClient';
 
-// ─── Dummy Data ───────────────────────────────────────────────────────────────
-const RECENT_SEARCHES = [
-  { id: '1', name: 'Golden Sands Retreat' },
-  { id: '2', name: 'Crystal Peak Lodge' },
-  { id: '3', name: 'Coral Bay Resort' },
-];
+interface Hotel {
+  id: string;
+  name: string;
+  location: string;
+  price: number;
+  rating: number;
+  image: string;
+  category: string;
+  beds: number;
+  baths: number;
+}
 
-const RECENTLY_VIEWED = [
-  {
-    id: '1',
-    name: 'Mystic Palms',
-    location: 'Key West, FL',
-    price: 230,
-    rating: 4.0,
-    image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=400&q=80',
-  },
-  {
-    id: '2',
-    name: 'Sapphire Cove Hotel',
-    location: 'Key West, FL',
-    price: 290,
-    rating: 3.8,
-    image: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=400&q=80',
-  },
-  {
-    id: '3',
-    name: 'Elysian Suites',
-    location: 'San Diego, CA',
-    price: 320,
-    rating: 3.8,
-    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80',
-  },
-];
-
-const SEARCH_RESULTS = [
-  {
-    id: '1',
-    name: 'Sapphire Cove Hotel',
-    location: 'Key West, FL',
-    price: 290,
-    rating: 3.8,
-    beds: 3,
-    baths: 3,
-    image: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=400&q=80',
-  },
-  {
-    id: '2',
-    name: 'Breeze Hill Hotel',
-    location: 'Palm Springs, CA',
-    price: 180,
-    rating: 4.1,
-    beds: 2,
-    baths: 3,
-    image: 'https://images.unsplash.com/photo-1564501049412-61c2a3083791?w=400&q=80',
-  },
-  {
-    id: '3',
-    name: 'Elysian Suites',
-    location: 'San Diego, CA',
-    price: 320,
-    rating: 3.8,
-    beds: 4,
-    baths: 2,
-    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80',
-  },
-  {
-    id: '4',
-    name: 'Golden Sands Retreat',
-    location: 'Malibu, CA',
-    price: 410,
-    rating: 4.7,
-    beds: 3,
-    baths: 2,
-    image: 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=400&q=80',
-  },
-];
-
-// ─── Stars ────────────────────────────────────────────────────────────────────
 function Stars({ rating }: { rating: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
@@ -93,8 +29,7 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-// ─── Recently Viewed Card ─────────────────────────────────────────────────────
-function RecentCard({ item }: { item: typeof RECENTLY_VIEWED[0] }) {
+function RecentCard({ item }: { item: Hotel }) {
   return (
     <TouchableOpacity style={styles.recentCard} activeOpacity={0.9}>
       <Image source={{ uri: item.image }} style={styles.recentImage} />
@@ -110,8 +45,7 @@ function RecentCard({ item }: { item: typeof RECENTLY_VIEWED[0] }) {
   );
 }
 
-// ─── Search Result Card ───────────────────────────────────────────────────────
-function ResultCard({ item }: { item: typeof SEARCH_RESULTS[0] }) {
+function ResultCard({ item }: { item: Hotel }) {
   return (
     <TouchableOpacity style={styles.resultCard} activeOpacity={0.9}>
       <Image source={{ uri: item.image }} style={styles.resultImage} />
@@ -134,19 +68,47 @@ function ResultCard({ item }: { item: typeof SEARCH_RESULTS[0] }) {
   );
 }
 
-// ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function ExploreScreen() {
-  const [query, setQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
+  const [query, setQuery]               = useState('');
+  const [isSearching, setIsSearching]   = useState(false);
+  const [results, setResults]           = useState<Hotel[]>([]);
+  const [allHotels, setAllHotels]       = useState<Hotel[]>([]);
+  const [loading, setLoading]           = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
-  const handleSearch = (text: string) => {
-    setQuery(text);
-    setIsSearching(text.length > 0);
-  };
+  // Load all hotels on mount for "recently viewed"
+  useEffect(() => {
+    hotelAPI.getHotels({})
+      .then((data) => setAllHotels(data.hotels))
+      .catch(() => {})
+      .finally(() => setInitialLoading(false));
+  }, []);
+
+  // Search with debounce
+  useEffect(() => {
+    if (!query.trim()) {
+      setIsSearching(false);
+      setResults([]);
+      return;
+    }
+
+    setIsSearching(true);
+    setLoading(true);
+
+    const timer = setTimeout(() => {
+      hotelAPI.getHotels({ search: query })
+        .then((data) => setResults(data.hotels))
+        .catch(() => setResults([]))
+        .finally(() => setLoading(false));
+    }, 500); // debounce 500ms
+
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const clearSearch = () => {
     setQuery('');
     setIsSearching(false);
+    setResults([]);
   };
 
   return (
@@ -170,7 +132,7 @@ export default function ExploreScreen() {
             placeholder="Search location, hotel..."
             placeholderTextColor="#9CA3AF"
             value={query}
-            onChangeText={handleSearch}
+            onChangeText={setQuery}
             autoCorrect={false}
           />
           {query.length > 0 && (
@@ -188,49 +150,52 @@ export default function ExploreScreen() {
 
         {!isSearching ? (
           <>
-            {/* Recent Searches */}
+            {/* All Hotels */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Recent Searches</Text>
-              <TouchableOpacity><Text style={styles.clearAll}>Clear All</Text></TouchableOpacity>
+              <Text style={styles.sectionTitle}>All Hotels</Text>
+              <Text style={styles.countText}>{allHotels.length} found</Text>
             </View>
 
-            {RECENT_SEARCHES.map(item => (
-              <TouchableOpacity key={item.id} style={styles.recentSearchRow} onPress={() => handleSearch(item.name)}>
-                <View style={styles.recentSearchIcon}>
-                  <Text style={{ fontSize: 14 }}>🕐</Text>
-                </View>
-                <Text style={styles.recentSearchText}>{item.name}</Text>
-                <Text style={styles.recentSearchArrow}>›</Text>
-              </TouchableOpacity>
-            ))}
-
-            {/* Recently Viewed */}
-            <View style={[styles.sectionHeader, { marginTop: 20 }]}>
-              <Text style={styles.sectionTitle}>Recently Viewed</Text>
-              <TouchableOpacity><Text style={styles.seeAll}>See All</Text></TouchableOpacity>
-            </View>
-
-            <FlatList
-              data={RECENTLY_VIEWED}
-              keyExtractor={i => i.id}
-              renderItem={({ item }) => <RecentCard item={item} />}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.hList}
-            />
+            {initialLoading ? (
+              <View style={styles.loadingCenter}>
+                <ActivityIndicator size="large" color={Colors.primary} />
+              </View>
+            ) : allHotels.length === 0 ? (
+              <View style={styles.loadingCenter}>
+                <Text style={styles.emptyText}>No hotels added yet.</Text>
+                <Text style={styles.emptySubText}>Add hotels via the API to see them here.</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={allHotels}
+                keyExtractor={i => i.id}
+                renderItem={({ item }) => <RecentCard item={item} />}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.hList}
+              />
+            )}
           </>
         ) : (
           <>
             {/* Search Results */}
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
-                {SEARCH_RESULTS.length} results found
+                {loading ? 'Searching...' : `${results.length} results found`}
               </Text>
             </View>
 
-            {SEARCH_RESULTS.map(item => (
-              <ResultCard key={item.id} item={item} />
-            ))}
+            {loading ? (
+              <View style={styles.loadingCenter}>
+                <ActivityIndicator size="large" color={Colors.primary} />
+              </View>
+            ) : results.length === 0 ? (
+              <View style={styles.loadingCenter}>
+                <Text style={styles.emptyText}>No hotels found for "{query}"</Text>
+              </View>
+            ) : (
+              results.map(item => <ResultCard key={item.id} item={item} />)
+            )}
           </>
         )}
 
@@ -240,59 +205,50 @@ export default function ExploreScreen() {
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+  safe:   { flex: 1, backgroundColor: '#fff' },
   scroll: { flex: 1 },
 
-  // Top
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
-  topTitle: { fontSize: 22, fontWeight: '800', color: '#111827' },
-  notifBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
+  topBar:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+  topTitle:  { fontSize: 22, fontWeight: '800', color: '#111827' },
+  notifBtn:  { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
   notifIcon: { fontSize: 17 },
 
-  // Search
-  searchRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 20 },
-  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#F3F4F6', borderRadius: 12, paddingHorizontal: 14, height: 48 },
-  searchIcon: { fontSize: 16, marginRight: 8 },
+  searchRow:   { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 20 },
+  searchBox:   { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#F3F4F6', borderRadius: 12, paddingHorizontal: 14, height: 48 },
+  searchIcon:  { fontSize: 16, marginRight: 8 },
   searchInput: { flex: 1, fontSize: 14, color: '#111827' },
-  clearIcon: { fontSize: 14, color: '#9CA3AF', paddingLeft: 8 },
-  filterBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
-  filterIcon: { fontSize: 20, color: '#fff' },
+  clearIcon:   { fontSize: 14, color: '#9CA3AF', paddingLeft: 8 },
+  filterBtn:   { width: 48, height: 48, borderRadius: 12, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
+  filterIcon:  { fontSize: 20, color: '#fff' },
 
-  // Section
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 12 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#111827' },
-  seeAll: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
-  clearAll: { fontSize: 13, color: '#EF4444', fontWeight: '600' },
-  hList: { paddingHorizontal: 20, gap: 12, paddingBottom: 20 },
+  sectionTitle:  { fontSize: 16, fontWeight: '700', color: '#111827' },
+  countText:     { fontSize: 13, color: '#9CA3AF' },
+  hList:         { paddingHorizontal: 20, gap: 12, paddingBottom: 20 },
 
-  // Recent Searches
-  recentSearchRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  recentSearchIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  recentSearchText: { flex: 1, fontSize: 14, color: '#374151', fontWeight: '500' },
-  recentSearchArrow: { fontSize: 20, color: '#9CA3AF' },
+  loadingCenter: { paddingVertical: 60, alignItems: 'center', gap: 8 },
+  emptyText:     { fontSize: 15, color: '#374151', fontWeight: '600' },
+  emptySubText:  { fontSize: 13, color: '#9CA3AF', textAlign: 'center', paddingHorizontal: 40 },
 
-  // Recently Viewed Card
-  recentCard: { width: 160, borderRadius: 14, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3, overflow: 'hidden' },
-  recentImage: { width: '100%', height: 110, backgroundColor: '#E5E7EB' },
-  recentInfo: { padding: 10, gap: 3 },
-  recentName: { fontSize: 13, fontWeight: '700', color: '#111827' },
+  recentCard:     { width: 160, borderRadius: 14, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3, overflow: 'hidden' },
+  recentImage:    { width: '100%', height: 110, backgroundColor: '#E5E7EB' },
+  recentInfo:     { padding: 10, gap: 3 },
+  recentName:     { fontSize: 13, fontWeight: '700', color: '#111827' },
   recentLocation: { fontSize: 11, color: '#9CA3AF' },
-  recentBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
-  recentPrice: { fontSize: 11, color: '#9CA3AF' },
+  recentBottom:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+  recentPrice:    { fontSize: 11, color: '#9CA3AF' },
   recentPriceNum: { fontSize: 13, fontWeight: '700', color: Colors.primary },
 
-  // Result Card
-  resultCard: { flexDirection: 'row', marginHorizontal: 20, marginBottom: 14, borderRadius: 16, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 4, overflow: 'hidden' },
-  resultImage: { width: 110, height: 120, backgroundColor: '#E5E7EB' },
-  resultInfo: { flex: 1, padding: 12, justifyContent: 'space-between' },
-  resultName: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  resultLocation: { fontSize: 12, color: '#9CA3AF', marginTop: 2 },
-  resultMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
-  metaText: { fontSize: 11, color: '#6B7280' },
-  metaDot: { fontSize: 11, color: '#D1D5DB' },
-  resultBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  resultPrice: { fontSize: 16, fontWeight: '800', color: Colors.primary },
-  resultNight: { fontSize: 11, fontWeight: '400', color: '#9CA3AF' },
+  resultCard:    { flexDirection: 'row', marginHorizontal: 20, marginBottom: 14, borderRadius: 16, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 4, overflow: 'hidden' },
+  resultImage:   { width: 110, height: 120, backgroundColor: '#E5E7EB' },
+  resultInfo:    { flex: 1, padding: 12, justifyContent: 'space-between' },
+  resultName:    { fontSize: 14, fontWeight: '700', color: '#111827' },
+  resultLocation:{ fontSize: 12, color: '#9CA3AF', marginTop: 2 },
+  resultMeta:    { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  metaText:      { fontSize: 11, color: '#6B7280' },
+  metaDot:       { fontSize: 11, color: '#D1D5DB' },
+  resultBottom:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  resultPrice:   { fontSize: 16, fontWeight: '800', color: Colors.primary },
+  resultNight:   { fontSize: 11, fontWeight: '400', color: '#9CA3AF' },
 });
