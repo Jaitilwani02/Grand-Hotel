@@ -8,8 +8,6 @@ const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString()
 const OTP_TTL_MS  = 10 * 60 * 1000; // 10 minutes
 
 // ─── REGISTER ────────────────────────────────────────────────────────────────
-// POST /api/auth/register
-// Body: { name, email, password }
 exports.register = async (req, res) => {
   const { name, email, password } = req.body;
   if (!name || !email || !password)
@@ -31,8 +29,6 @@ exports.register = async (req, res) => {
 };
 
 // ─── VERIFY OTP ──────────────────────────────────────────────────────────────
-// POST /api/auth/verify-otp
-// Body: { userId, otp }
 exports.verifyOTP = async (req, res) => {
   const { userId, otp } = req.body;
   const user = await User.findByPk(userId);
@@ -46,8 +42,6 @@ exports.verifyOTP = async (req, res) => {
 };
 
 // ─── RESEND OTP ───────────────────────────────────────────────────────────────
-// POST /api/auth/resend-otp
-// Body: { userId }
 exports.resendOTP = async (req, res) => {
   const { userId } = req.body;
   const user = await User.findByPk(userId);
@@ -61,8 +55,6 @@ exports.resendOTP = async (req, res) => {
 };
 
 // ─── LOGIN ────────────────────────────────────────────────────────────────────
-// POST /api/auth/login
-// Body: { email, password, rememberMe? }
 exports.login = async (req, res) => {
   const { email, password, rememberMe = false } = req.body;
   const user = await User.findOne({ where: { email } });
@@ -74,7 +66,6 @@ exports.login = async (req, res) => {
 
   const { accessToken, refreshToken } = generateTokens({ id: user.id, email: user.email }, rememberMe);
 
-  // Optionally persist refreshToken for "remember me"
   if (rememberMe) await user.update({ rememberToken: refreshToken });
 
   return res.json({
@@ -86,8 +77,6 @@ exports.login = async (req, res) => {
 };
 
 // ─── REFRESH TOKEN ────────────────────────────────────────────────────────────
-// POST /api/auth/refresh
-// Body: { refreshToken }
 exports.refresh = async (req, res) => {
   const { refreshToken } = req.body;
   if (!refreshToken) return res.status(400).json({ success: false, message: 'Refresh token required' });
@@ -101,12 +90,9 @@ exports.refresh = async (req, res) => {
 };
 
 // ─── FORGOT PASSWORD ──────────────────────────────────────────────────────────
-// POST /api/auth/forgot-password
-// Body: { email }
 exports.forgotPassword = async (req, res) => {
   const { email } = req.body;
   const user = await User.findOne({ where: { email } });
-  // Always return 200 to avoid email enumeration
   if (!user) return res.json({ success: true, message: 'If that email exists, a reset link was sent.' });
 
   const token = crypto.randomBytes(32).toString('hex');
@@ -118,8 +104,6 @@ exports.forgotPassword = async (req, res) => {
 };
 
 // ─── RESET PASSWORD ───────────────────────────────────────────────────────────
-// POST /api/auth/reset-password
-// Body: { token, newPassword }
 exports.resetPassword = async (req, res) => {
   const { token, newPassword } = req.body;
   const user = await User.findOne({ where: { resetToken: token } });
@@ -130,10 +114,7 @@ exports.resetPassword = async (req, res) => {
   return res.json({ success: true, message: 'Password updated successfully' });
 };
 
-// ─── CHANGE PASSWORD (Authenticated) ─────────────────────────────────────────
-// POST /api/auth/change-password
-// Body: { currentPassword, newPassword }
-// Header: Authorization: Bearer <accessToken>
+// ─── CHANGE PASSWORD ──────────────────────────────────────────────────────────
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   if (!(await req.user.comparePassword(currentPassword)))
@@ -143,14 +124,10 @@ exports.changePassword = async (req, res) => {
   return res.json({ success: true, message: 'Password changed successfully' });
 };
 
-// ─── OAUTH CALLBACK (Google / Apple / Facebook) ───────────────────────────────
-// Called by passport after OAuth success
+// ─── OAUTH CALLBACK ───────────────────────────────────────────────────────────
 exports.oauthCallback = async (req, res) => {
-  const user = req.user; // set by passport
+  const user = req.user;
   const { accessToken, refreshToken } = generateTokens({ id: user.id, email: user.email });
-
-  // Deep-link back to React Native with tokens
-  // Using a custom URL scheme: hotelbooking://auth?accessToken=...
   const scheme = process.env.APP_SCHEME || 'hotelbooking';
   return res.redirect(
     `${scheme}://auth?accessToken=${accessToken}&refreshToken=${refreshToken}&userId=${user.id}`
@@ -158,9 +135,34 @@ exports.oauthCallback = async (req, res) => {
 };
 
 // ─── GET ME ───────────────────────────────────────────────────────────────────
-// GET /api/auth/me
-// Header: Authorization: Bearer <accessToken>
 exports.getMe = async (req, res) => {
-  const { id, name, email, isVerified, authProvider } = req.user;
-  return res.json({ success: true, user: { id, name, email, isVerified, authProvider } });
+  const { id, name, email, phone, isVerified, authProvider } = req.user;
+  return res.json({ success: true, user: { id, name, email, phone, isVerified, authProvider } });
+};
+
+// ─── UPDATE PROFILE ───────────────────────────────────────────────────────────
+// PUT /api/auth/profile
+// Header: Authorization: Bearer <accessToken>
+// Body: { name, phone }
+exports.updateProfile = async (req, res) => {
+  const { name, phone } = req.body;
+
+  if (!name || name.trim().length < 2)
+    return res.status(400).json({ success: false, message: 'Name must be at least 2 characters' });
+
+  await req.user.update({
+    name: name.trim(),
+    phone: phone ? phone.trim() : null,
+  });
+
+  return res.json({
+    success: true,
+    message: 'Profile updated successfully',
+    user: {
+      id:    req.user.id,
+      name:  req.user.name,
+      email: req.user.email,
+      phone: req.user.phone,
+    },
+  });
 };
