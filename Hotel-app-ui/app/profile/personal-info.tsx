@@ -31,17 +31,17 @@ function Field({ label, value, onChangeText, placeholder, keyboardType = 'defaul
 }
 
 export default function PersonalInfoScreen() {
-  const [name, setName]       = useState('');
-  const [email, setEmail]     = useState('');
-  const [phone, setPhone]     = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving]   = useState(false);
+  const [saving, setSaving] = useState(false);
 
   // Load real user data on mount
   useEffect(() => {
     authAPI.getMe()
       .then((data) => {
-        setName(data.user.name   || '');
+        setName(data.user.name || '');
         setEmail(data.user.email || '');
         setPhone(data.user.phone || '');
       })
@@ -57,7 +57,9 @@ export default function PersonalInfoScreen() {
     setSaving(true);
     try {
       await authAPI.updateProfile(name.trim(), phone.trim());
-      Alert.alert('Saved', 'Your profile has been updated.');
+      Alert.alert('Saved', 'Your profile has been updated.', [
+        { text: 'OK', onPress: () => router.replace('/(tabs)/profile') }
+      ]);
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to save.');
     } finally {
@@ -131,19 +133,19 @@ export default function PersonalInfoScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:        { flex: 1, backgroundColor: '#fff' },
+  container: { flex: 1, backgroundColor: '#fff' },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  header:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 56, paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  backBtn:          { padding: 4 },
-  backArrow:        { fontSize: 22, color: '#111' },
-  headerTitle:      { fontSize: 17, fontWeight: '700', color: '#111' },
-  scroll:           { padding: 24, gap: 16 },
-  fieldWrap:        { gap: 6 },
-  label:            { fontSize: 13, fontWeight: '600', color: '#374151' },
-  input:            { height: 48, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', paddingHorizontal: 14, fontSize: 14, color: '#111', backgroundColor: '#FAFAFA' },
-  inputFocused:     { borderColor: PRIMARY, backgroundColor: '#fff' },
-  inputDisabled:    { backgroundColor: '#F5F5F5', color: '#9CA3AF' },
-  saveBtn:          { marginTop: 16, height: 50, borderRadius: 8, backgroundColor: PRIMARY, alignItems: 'center', justifyContent: 'center' },
-  saveBtnText:      { fontSize: 15, fontWeight: '600', color: '#fff' },
-  emailNote:        { fontSize: 12, color: '#9CA3AF', textAlign: 'center', marginTop: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 56, paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  backBtn: { padding: 4 },
+  backArrow: { fontSize: 22, color: '#111' },
+  headerTitle: { fontSize: 17, fontWeight: '700', color: '#111' },
+  scroll: { padding: 24, gap: 16 },
+  fieldWrap: { gap: 6 },
+  label: { fontSize: 13, fontWeight: '600', color: '#374151' },
+  input: { height: 48, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', paddingHorizontal: 14, fontSize: 14, color: '#111', backgroundColor: '#FAFAFA' },
+  inputFocused: { borderColor: PRIMARY, backgroundColor: '#fff' },
+  inputDisabled: { backgroundColor: '#F5F5F5', color: '#9CA3AF' },
+  saveBtn: { marginTop: 16, height: 50, borderRadius: 8, backgroundColor: PRIMARY, alignItems: 'center', justifyContent: 'center' },
+  saveBtnText: { fontSize: 15, fontWeight: '600', color: '#fff' },
+  emailNote: { fontSize: 12, color: '#9CA3AF', textAlign: 'center', marginTop: 8 },
 });
