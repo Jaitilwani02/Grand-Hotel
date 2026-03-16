@@ -2,8 +2,8 @@
 import React, { useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  Dimensions, FlatList, StatusBar,
-  ImageBackground, ViewToken, Animated,
+  Dimensions, ScrollView, StatusBar,
+  ImageBackground, Animated, Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Colors, FontSize } from '../constants/theme';
@@ -43,63 +43,56 @@ function Dots({ current }: { current: number }) {
   );
 }
 
-function Slide({ item }: { item: (typeof SLIDES)[0] }) {
-  return (
-    <ImageBackground source={item.image} style={styles.slide} resizeMode="cover">
-      <View style={styles.overlayTop} />
-      <LinearGradient
-        colors={['transparent', 'rgba(0,0,0,0.85)']}
-        style={styles.overlayBottom}
-      />
-    </ImageBackground>
-  );
-}
-
 export default function OnboardingScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const flatListRef = useRef<FlatList>(null);
-  const btnScale    = useRef(new Animated.Value(1)).current;
-
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-      if (viewableItems.length > 0) setCurrentIndex(viewableItems[0].index ?? 0);
-    }
-  ).current;
-
-  const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
-  const currentSlide = SLIDES[currentIndex];
+  const scrollRef = useRef<ScrollView>(null);
+  const btnScale = useRef(new Animated.Value(1)).current;
 
   const handleContinue = () => {
     Animated.sequence([
       Animated.timing(btnScale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
-      Animated.timing(btnScale, { toValue: 1,    duration: 80, useNativeDriver: true }),
+      Animated.timing(btnScale, { toValue: 1, duration: 80, useNativeDriver: true }),
     ]).start();
 
     if (currentIndex < SLIDES.length - 1) {
-      flatListRef.current?.scrollToIndex({ index: currentIndex + 1, animated: true });
+      const nextIndex = currentIndex + 1;
+      setCurrentIndex(nextIndex);
+      scrollRef.current?.scrollTo({ x: nextIndex * width, animated: true });
     } else {
-      router.replace('/auth/login'); // ✅ matches app/auth/login.tsx
+      router.replace('/auth/login');
     }
   };
 
   const isLast = currentIndex === SLIDES.length - 1;
+  const currentSlide = SLIDES[currentIndex];
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      <FlatList
-        ref={flatListRef}
-        data={SLIDES}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <Slide item={item} />}
-        horizontal pagingEnabled
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        scrollEnabled={false}
         showsHorizontalScrollIndicator={false}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={viewabilityConfig}
-        scrollEventThrottle={16}
         style={StyleSheet.absoluteFill}
-      />
+      >
+        {SLIDES.map((item) => (
+          <ImageBackground
+            key={item.id}
+            source={item.image}
+            style={styles.slide}
+            resizeMode="cover"
+          >
+            <View style={styles.overlayTop} />
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.85)']}
+              style={styles.overlayBottom}
+            />
+          </ImageBackground>
+        ))}
+      </ScrollView>
 
       <View style={styles.bottomCard}>
         <Text style={styles.title}>{currentSlide.title}</Text>
@@ -114,7 +107,7 @@ export default function OnboardingScreen() {
 
         {isLast && (
           <TouchableOpacity
-            onPress={() => router.replace('/auth/login')} // ✅ correct
+            onPress={() => router.replace('/auth/login')}
             style={styles.signupRow}
           >
             <Text style={styles.signupText}>
@@ -129,20 +122,20 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:    { flex: 1, backgroundColor: '#000' },
-  slide:        { width, height },
-  overlayTop:   { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
-  overlayBottom:{ position: 'absolute', bottom: 0, left: 0, right: 0, height: height * 0.55 },
-  bottomCard:   { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 28, paddingBottom: 48, paddingTop: 24, gap: 14 },
-  title:        { fontSize: FontSize.xl, fontWeight: '700', color: Colors.white, lineHeight: 32, letterSpacing: 0.2 },
-  desc:         { fontSize: FontSize.base, color: Colors.textWhiteMuted, lineHeight: 22, fontWeight: '300' },
-  dotsRow:      { flexDirection: 'row', gap: 7, alignItems: 'center', marginTop: 4, marginBottom: 6 },
-  dot:          { height: 7, borderRadius: 99 },
-  dotActive:    { width: 22, backgroundColor: Colors.dotActive },
-  dotInactive:  { width: 7,  backgroundColor: Colors.dotInactive },
-  btn:          { width: '100%', paddingVertical: 16, borderRadius: 8, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', shadowColor: Colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 12, elevation: 8 },
-  btnText:      { fontSize: FontSize.md, fontWeight: '600', color: Colors.white, letterSpacing: 0.3 },
-  signupRow:    { alignItems: 'center', marginTop: 4 },
-  signupText:   { fontSize: FontSize.sm, color: Colors.textWhiteMuted },
-  signupLink:   { color: Colors.white, fontWeight: '600', textDecorationLine: 'underline' },
+  container:     { flex: 1, backgroundColor: '#000' },
+  slide:         { width, height },
+  overlayTop:    { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
+  overlayBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: height * 0.55 },
+  bottomCard:    { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 28, paddingBottom: 48, paddingTop: 24, gap: 14 },
+  title:         { fontSize: FontSize.xl, fontWeight: '700', color: Colors.white, lineHeight: 32, letterSpacing: 0.2 },
+  desc:          { fontSize: FontSize.base, color: Colors.textWhiteMuted, lineHeight: 22, fontWeight: '300' },
+  dotsRow:       { flexDirection: 'row', gap: 7, alignItems: 'center', marginTop: 4, marginBottom: 6 },
+  dot:           { height: 7, borderRadius: 99 },
+  dotActive:     { width: 22, backgroundColor: Colors.dotActive },
+  dotInactive:   { width: 7, backgroundColor: Colors.dotInactive },
+  btn:           { width: '100%', paddingVertical: 16, borderRadius: 8, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
+  btnText:       { fontSize: FontSize.md, fontWeight: '600', color: Colors.white, letterSpacing: 0.3 },
+  signupRow:     { alignItems: 'center', marginTop: 4 },
+  signupText:    { fontSize: FontSize.sm, color: Colors.textWhiteMuted },
+  signupLink:    { color: Colors.white, fontWeight: '600', textDecorationLine: 'underline' },
 });
