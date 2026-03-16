@@ -6,13 +6,14 @@ const User = sequelize.define('User', {
   id:           { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   name:         { type: DataTypes.STRING, allowNull: false },
   email:        { type: DataTypes.STRING, allowNull: false, unique: true, validate: { isEmail: true } },
-  password:     { type: DataTypes.STRING, allowNull: true }, // null for OAuth users
+  phone:        { type: DataTypes.STRING, allowNull: true },
+  password:     { type: DataTypes.STRING, allowNull: true },
   isVerified:   { type: DataTypes.BOOLEAN, defaultValue: false },
   authProvider: { type: DataTypes.ENUM('local', 'google', 'apple', 'facebook'), defaultValue: 'local' },
   googleId:     { type: DataTypes.STRING, allowNull: true },
   appleId:      { type: DataTypes.STRING, allowNull: true },
   facebookId:   { type: DataTypes.STRING, allowNull: true },
-  rememberToken:{ type: DataTypes.STRING, allowNull: true }, // long-lived token
+  rememberToken:{ type: DataTypes.STRING, allowNull: true },
   otp:          { type: DataTypes.STRING, allowNull: true },
   otpExpiry:    { type: DataTypes.DATE,   allowNull: true },
   resetToken:   { type: DataTypes.STRING, allowNull: true },
