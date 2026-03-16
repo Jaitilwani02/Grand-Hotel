@@ -6,33 +6,25 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Colors } from '@/constants/theme';
-import { authAPI } from '@/services/appClient';
-
-// ─── Dummy Data ───────────────────────────────────────────────────────────────
-const POPULAR = [
-  { id: '1', name: 'Serenity Sands',  location: 'Honolulu, HI',  price: 270, rating: 4.0, image: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=400&q=80' },
-  { id: '2', name: 'Elysian Suites',  location: 'San Diego, CA', price: 320, rating: 3.8, image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80' },
-  { id: '3', name: 'Coral Bay Resort',location: 'Miami, FL',     price: 195, rating: 4.5, image: 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=400&q=80' },
-];
-
-const RECOMMENDED = [
-  { id: '1', name: 'Serenity Sands', location: 'Honolulu, HI',  price: 270, rating: 4.0, tag: 'Villas',  image: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=400&q=80' },
-  { id: '2', name: 'Elysian Suites', location: 'New York, NY',  price: 320, rating: 3.8, tag: 'Hotels',  image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80' },
-];
-
-const BEST_TODAY = [
-  { id: '1', name: 'Tranquil Shores',    location: 'Santa Monica, CA', price: 220, originalPrice: 299, rating: 4.0, image: 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=400&q=80' },
-  { id: '2', name: 'Sapphire Cove Hotel',location: 'Key West, FL',     price: 290, originalPrice: 390, rating: 3.8, image: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=400&q=80' },
-];
-
-const NEAR_YOU = [
-  { id: '1', name: 'The Horizon Retreat', location: 'San Diego, CA', price: 180, rating: 4.2, image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=400&q=80' },
-  { id: '2', name: 'Pacific Pearl',       location: 'San Diego, CA', price: 210, rating: 4.6, image: 'https://images.unsplash.com/photo-1564501049412-61c2a3083791?w=400&q=80' },
-];
+import { authAPI, hotelAPI } from '@/services/appClient';
 
 const FILTER_TABS = ['All', 'Villas', 'Hotels', 'Apartments'];
 
-// ─── Stars ────────────────────────────────────────────────────────────────────
+interface Hotel {
+  id: string;
+  name: string;
+  location: string;
+  price: number;
+  rating: number;
+  image: string;
+  category: string;
+  beds: number;
+  baths: number;
+  isPopular: boolean;
+  isBestToday: boolean;
+  originalPrice?: number;
+}
+
 function Stars({ rating }: { rating: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
@@ -42,8 +34,7 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-// ─── Cards ────────────────────────────────────────────────────────────────────
-function PopularCard({ item }: { item: typeof POPULAR[0] }) {
+function PopularCard({ item }: { item: Hotel }) {
   return (
     <TouchableOpacity style={styles.popularCard} activeOpacity={0.9}>
       <Image source={{ uri: item.image }} style={styles.popularImage} />
@@ -59,12 +50,12 @@ function PopularCard({ item }: { item: typeof POPULAR[0] }) {
   );
 }
 
-function RecommendedCard({ item }: { item: typeof RECOMMENDED[0] }) {
+function RecommendedCard({ item }: { item: Hotel }) {
   return (
     <TouchableOpacity style={styles.recCard} activeOpacity={0.9}>
       <Image source={{ uri: item.image }} style={styles.recImage} />
       <View style={styles.recOverlay}>
-        <View style={styles.recTag}><Text style={styles.recTagText}>{item.tag}</Text></View>
+        <View style={styles.recTag}><Text style={styles.recTagText}>{item.category}</Text></View>
         <View style={styles.recBottom}>
           <Text style={styles.recName} numberOfLines={1}>{item.name}</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -78,7 +69,7 @@ function RecommendedCard({ item }: { item: typeof RECOMMENDED[0] }) {
   );
 }
 
-function BestTodayCard({ item }: { item: typeof BEST_TODAY[0] }) {
+function BestTodayCard({ item }: { item: Hotel }) {
   return (
     <TouchableOpacity style={styles.bestCard} activeOpacity={0.9}>
       <Image source={{ uri: item.image }} style={styles.bestImage} />
@@ -88,7 +79,7 @@ function BestTodayCard({ item }: { item: typeof BEST_TODAY[0] }) {
         <Stars rating={item.rating} />
         <View style={styles.bestPriceRow}>
           <Text style={styles.bestPrice}>${item.price}</Text>
-          <Text style={styles.bestOriginal}>${item.originalPrice}</Text>
+          {item.originalPrice && <Text style={styles.bestOriginal}>${item.originalPrice}</Text>}
           <Text style={styles.bestNight}>/night</Text>
         </View>
       </View>
@@ -96,7 +87,7 @@ function BestTodayCard({ item }: { item: typeof BEST_TODAY[0] }) {
   );
 }
 
-function NearCard({ item }: { item: typeof NEAR_YOU[0] }) {
+function NearCard({ item }: { item: Hotel }) {
   return (
     <TouchableOpacity style={styles.nearCard} activeOpacity={0.9}>
       <Image source={{ uri: item.image }} style={styles.nearImage} />
@@ -123,19 +114,56 @@ function SectionHeader({ title }: { title: string }) {
   );
 }
 
-// ─── Main Screen ──────────────────────────────────────────────────────────────
+function LoadingSection() {
+  return (
+    <View style={styles.loadingSection}>
+      <ActivityIndicator size="small" color={Colors.primary} />
+    </View>
+  );
+}
+
 export default function HomeScreen() {
-  const [activeFilter, setActiveFilter] = useState('All');
-  const [search, setSearch]             = useState('');
-  const [userName, setUserName]         = useState('');
-  const [loading, setLoading]           = useState(true);
+  const [activeFilter, setActiveFilter]     = useState('All');
+  const [search, setSearch]                 = useState('');
+  const [userName, setUserName]             = useState('');
+  const [loadingUser, setLoadingUser]       = useState(true);
+  const [loadingHotels, setLoadingHotels]   = useState(true);
+  const [popularHotels, setPopularHotels]   = useState<Hotel[]>([]);
+  const [recommended, setRecommended]       = useState<Hotel[]>([]);
+  const [bestToday, setBestToday]           = useState<Hotel[]>([]);
+  const [nearYou, setNearYou]               = useState<Hotel[]>([]);
 
   useEffect(() => {
     authAPI.getMe()
       .then((data) => setUserName(data.user.name))
       .catch(() => setUserName('Guest'))
-      .finally(() => setLoading(false));
+      .finally(() => setLoadingUser(false));
   }, []);
+
+  useEffect(() => {
+    const fetchHotels = async () => {
+      try {
+        const [popularRes, bestRes, allRes] = await Promise.all([
+          hotelAPI.getHotels({ popular: 'true' }),
+          hotelAPI.getHotels({ bestToday: 'true' }),
+          hotelAPI.getHotels({}),
+        ]);
+        setPopularHotels(popularRes.hotels);
+        setBestToday(bestRes.hotels);
+        setRecommended(allRes.hotels);
+        setNearYou(allRes.hotels.slice(0, 4));
+      } catch (err) {
+        console.log('Failed to fetch hotels:', err);
+      } finally {
+        setLoadingHotels(false);
+      }
+    };
+    fetchHotels();
+  }, []);
+
+  const filteredRecommended = activeFilter === 'All'
+    ? recommended
+    : recommended.filter((h: Hotel) => h.category === activeFilter);
 
   const firstName = userName.split(' ')[0];
 
@@ -147,9 +175,7 @@ export default function HomeScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.headerGreeting}>
-              Good Morning, {loading ? '...' : firstName} 👋
-            </Text>
+            <Text style={styles.headerGreeting}>Good Morning, {loadingUser ? '...' : firstName} 👋</Text>
             <View style={styles.locationRow}>
               <Text style={styles.locationPin}>📍</Text>
               <Text style={styles.locationText}>San Diego, CA</Text>
@@ -160,15 +186,13 @@ export default function HomeScreen() {
             <TouchableOpacity style={styles.notifBtn}>
               <Text style={styles.notifIcon}>🔔</Text>
             </TouchableOpacity>
-            {loading ? (
+            {loadingUser ? (
               <View style={styles.avatarPlaceholder}>
                 <ActivityIndicator size="small" color={Colors.primary} />
               </View>
             ) : (
               <View style={styles.avatarInitial}>
-                <Text style={styles.avatarInitialText}>
-                  {userName ? userName.charAt(0).toUpperCase() : 'G'}
-                </Text>
+                <Text style={styles.avatarInitialText}>{userName ? userName.charAt(0).toUpperCase() : 'G'}</Text>
               </View>
             )}
           </View>
@@ -193,13 +217,16 @@ export default function HomeScreen() {
 
         {/* Most Popular */}
         <SectionHeader title="Most Popular" />
-        <FlatList
-          data={POPULAR}
-          keyExtractor={i => i.id}
-          renderItem={({ item }) => <PopularCard item={item} />}
-          horizontal showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.hList}
-        />
+        {loadingHotels ? <LoadingSection /> : (
+          <FlatList
+            data={popularHotels}
+            keyExtractor={i => i.id}
+            renderItem={({ item }) => <PopularCard item={item} />}
+            horizontal showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.hList}
+            ListEmptyComponent={<Text style={styles.emptyText}>No hotels yet</Text>}
+          />
+        )}
 
         {/* Recommended */}
         <SectionHeader title="Recommended for you" />
@@ -214,23 +241,29 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </ScrollView>
-        <FlatList
-          data={RECOMMENDED}
-          keyExtractor={i => i.id}
-          renderItem={({ item }) => <RecommendedCard item={item} />}
-          horizontal showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.hList}
-        />
+        {loadingHotels ? <LoadingSection /> : (
+          <FlatList
+            data={filteredRecommended}
+            keyExtractor={i => i.id}
+            renderItem={({ item }) => <RecommendedCard item={item} />}
+            horizontal showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.hList}
+            ListEmptyComponent={<Text style={styles.emptyText}>No hotels in this category</Text>}
+          />
+        )}
 
         {/* Best Today */}
         <SectionHeader title="Best Today" />
-        <FlatList
-          data={BEST_TODAY}
-          keyExtractor={i => i.id}
-          renderItem={({ item }) => <BestTodayCard item={item} />}
-          horizontal showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.hList}
-        />
+        {loadingHotels ? <LoadingSection /> : (
+          <FlatList
+            data={bestToday}
+            keyExtractor={i => i.id}
+            renderItem={({ item }) => <BestTodayCard item={item} />}
+            horizontal showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.hList}
+            ListEmptyComponent={<Text style={styles.emptyText}>No deals today</Text>}
+          />
+        )}
 
         {/* Hotel Near You */}
         <View style={styles.nearHeader}>
@@ -239,8 +272,7 @@ export default function HomeScreen() {
         <TouchableOpacity style={styles.openMapBtn}>
           <Text style={styles.openMapText}>Open Map</Text>
         </TouchableOpacity>
-
-        {NEAR_YOU.map(item => <NearCard key={item.id} item={item} />)}
+        {loadingHotels ? <LoadingSection /> : nearYou.map(item => <NearCard key={item.id} item={item} />)}
 
         <View style={{ height: 24 }} />
       </ScrollView>
@@ -248,7 +280,6 @@ export default function HomeScreen() {
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   safe:   { flex: 1, backgroundColor: '#fff' },
   scroll: { flex: 1, backgroundColor: '#fff' },
@@ -273,10 +304,12 @@ const styles = StyleSheet.create({
   filterBtn:   { width: 48, height: 48, borderRadius: 12, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
   filterIcon:  { fontSize: 20, color: '#fff' },
 
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 12 },
-  sectionTitle:  { fontSize: 16, fontWeight: '700', color: '#111827' },
-  seeAll:        { fontSize: 13, color: Colors.primary, fontWeight: '600' },
-  hList:         { paddingHorizontal: 20, paddingBottom: 20, gap: 12 },
+  sectionHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 12 },
+  sectionTitle:   { fontSize: 16, fontWeight: '700', color: '#111827' },
+  seeAll:         { fontSize: 13, color: Colors.primary, fontWeight: '600' },
+  hList:          { paddingHorizontal: 20, paddingBottom: 20, gap: 12 },
+  emptyText:      { fontSize: 13, color: '#9CA3AF', paddingHorizontal: 20, paddingBottom: 20 },
+  loadingSection: { height: 140, alignItems: 'center', justifyContent: 'center' },
 
   popularCard:     { width: 160, borderRadius: 14, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3, overflow: 'hidden' },
   popularImage:    { width: '100%', height: 110, backgroundColor: '#E5E7EB' },
